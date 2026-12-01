@@ -1,0 +1,48 @@
+name: JAIOS Gateway CI/CD with Environments
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+
+  deploy-preview:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    environment: preview
+    if: github.ref != 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy Preview
+        run: npx vercel deploy --token ${{ secrets.VERCEL_TOKEN }}
+
+  deploy-production:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    environment: production
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Production
+        run: npx vercel deploy --prod --token ${{ secrets.VERCEL_TOKEN }}
+      - name: Log to JAIOS Deploys DB
+        run: node scripts/log-deploy.js "Production Deploy: jaios-notion-gateway" "success" "production" "ci"
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DEPLOYS_DB_ID: ${{ secrets.NOTION_DEPLOYS_DB_ID }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
