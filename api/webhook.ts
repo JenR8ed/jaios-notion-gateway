@@ -1,4 +1,4 @@
-/*
+/* 
  * JAIOS Compliance Notes
  * Deployment Location: Vercel → jaios-notion-gateway project
  * Governance Impact: Ingests Notion events → triggers deploy-kit + logs to Deploys DB
@@ -9,10 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import crypto from 'crypto';
-import { Client } from '@notionhq/client';
-
-const notion = new Client({ auth: process.env.NOTION_TOKEN! });
-const DEPLOYS_DB_ID = process.env.NOTION_DEPLOYS_DB_ID!;
+import { logDeploy } from '../scripts/log-deploy.js';
 
 const NotionEventSchema = z.object({
   type: z.string(),
@@ -24,26 +21,20 @@ const NotionEventSchema = z.object({
 
 function verifySignature(body: string, signature: string, secret: string): boolean {
   const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
-  return crypto.timingSafeEqual(Buffer.from(`sha256=${expected}`), Buffer.from(signature));
+  const expectedBuf = Buffer.from(`sha256=${expected}`);
+  const signatureBuf = Buffer.from(signature);
+  if (expectedBuf.length !== signatureBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, signatureBuf);
 }
 
-async function routeEvent(event: any): Promise<string> {
-  if (event.type === 'page.updated' || event.type === 'page.created') return `routed:page_update → professionalizer_check`;
-  if (event.type === 'database.updated') return `routed:db_update → schema_sync`;
+async function routeEvent(event: z.infer<typeof NotionEventSchema>): Promise<string> {
+  if (event.type === 'page.updated' || event.type === 'page.created') {
+    return `routed:page_update → professionalizer_check`;
+  }
+  if (event.type === 'database.updated') {
+    return `routed:db_update → schema_sync`;
+  }
   return `routed:unhandled:${event.type}`;
-}
-
-async function logToDeploysDB(event: any, routeResult: string) {
-  await notion.pages.create({
-    parent: { database_id: DEPLOYS_DB_ID },
-    properties: {
-      Name: { title: [{ text: { content: `Webhook: ${event.type} @ ${event.timestamp}` } }] },
-      Status: { select: { name: 'success' } },
-      'Triggered By': { select: { name: 'webhook' } },
-      Environment: { select: { name: 'production' } },
-      Notes: { rich_text: [{ text: { content: routeResult.substring(0, 2000) } }] },
-    },
-  });
 }
 
 export async function POST(req: NextRequest) {
@@ -56,12 +47,29 @@ export async function POST(req: NextRequest) {
   }
 
   let body: unknown;
-  try { body = JSON.parse(rawBody); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
 
   const parsed = NotionEventSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: 'Schema validation failed' }, { status: 422 });
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Schema validation failed' }, { status: 422 });
+  }
 
   const routeResult = await routeEvent(parsed.data);
-  await logToDeploysDB(parsed.data, routeResult);
+
+  // Log every webhook event to JAIOS Deploys DB
+  await logDeploy({
+    name: `Webhook: ${parsed.data.type} @ ${parsed.data.timestamp}`,
+    status: 'success',
+    environment: 'production', // or make this dynamic later
+    triggeredBy: 'webhook',
+    commitSha: process.env.GITHUB_SHA, // will be empty locally
+    branch: process.env.GITHUB_REF_NAME,
+    notes: routeResult,
+  });
+
   return NextResponse.json({ ok: true, routed: routeResult });
 }
