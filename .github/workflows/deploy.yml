@@ -40,7 +40,8 @@ jobs:
       - name: Deploy to Production
         run: npx vercel deploy --prod --token ${{ secrets.VERCEL_TOKEN }}
       - name: Log to JAIOS Deploys DB
-        run: node scripts/log-deploy.js "Production Deploy: jaios-notion-gateway" "success" "production" "ci"
+        run: |
+          node scripts/log-deploy.js "Production Deploy: jaios-notion-gateway" "success" "production" "ci"
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DEPLOYS_DB_ID: ${{ secrets.NOTION_DEPLOYS_DB_ID }}
