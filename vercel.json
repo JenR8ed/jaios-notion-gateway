@@ -1,8 +1,6 @@
 {
   "functions": {
-    "app/api/webhook/route.ts": {
-      "memory": 1024,
-      "maxDuration": 10
-    }
+    "api/webhook.ts": { "memory": 1024, "maxDuration": 10 },
+    "api/mcp.ts": { "memory": 1024, "maxDuration": 30 }
   }
 }
