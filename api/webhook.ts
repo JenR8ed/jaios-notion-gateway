@@ -6,7 +6,6 @@
  * Secrets Handling: Doppler only
  */
 
-import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { logDeploy } from '../scripts/log-deploy.js';
@@ -37,25 +36,25 @@ async function routeEvent(event: z.infer<typeof NotionEventSchema>): Promise<str
   return `routed:unhandled:${event.type}`;
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   const rawBody = await req.text();
   const signature = req.headers.get('x-notion-signature') ?? '';
   const secret = process.env.NOTION_WEBHOOK_SECRET ?? '';
 
   if (!secret || !verifySignature(rawBody, signature, secret)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = JSON.parse(rawBody);
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
   const parsed = NotionEventSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Schema validation failed' }, { status: 422 });
+    return Response.json({ error: 'Schema validation failed' }, { status: 422 });
   }
 
   const routeResult = await routeEvent(parsed.data);
@@ -71,5 +70,5 @@ export async function POST(req: NextRequest) {
     notes: routeResult,
   });
 
-  return NextResponse.json({ ok: true, routed: routeResult });
+  return Response.json({ ok: true, routed: routeResult });
 }
