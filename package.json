@@ -4,7 +4,9 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "log-deploy": "node scripts/log-deploy.js"
+    "log-deploy": "node scripts/log-deploy.js",
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
