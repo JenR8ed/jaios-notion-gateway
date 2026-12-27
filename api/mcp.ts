@@ -6,6 +6,7 @@ const mcpHandler = createMcpHandler((server) => {
   server.registerTool("notion_search", {
     title: "Search Notion",
     description: "Search pages and databases in Notion.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: z.object({
       query: z.string().min(1),
       page_size: z.number().int().min(1).max(20).optional().default(5),
@@ -18,6 +19,7 @@ const mcpHandler = createMcpHandler((server) => {
   server.registerTool("notion_query_database", {
     title: "Query Notion Database",
     description: "Query rows from a Notion database (defaults to NOTION_TASKS_DB_ID).",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: z.object({
       database_id: z.string().optional(),
       filter: z.record(z.string(), z.unknown()).optional(),
@@ -37,6 +39,7 @@ const mcpHandler = createMcpHandler((server) => {
   server.registerTool("notion_create_task", {
     title: "Create Notion Task",
     description: "Create a task page in Notion (defaults to NOTION_TASKS_DB_ID).",
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     inputSchema: z.object({
       title: z.string().min(1),
       database_id: z.string().optional(),
@@ -58,6 +61,7 @@ const mcpHandler = createMcpHandler((server) => {
   server.registerTool("notion_update_task", {
     title: "Update Notion Task",
     description: "Update properties or archive a Notion task via PATCH /v1/pages/{page_id}.",
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     inputSchema: z.object({
       page_id: z.string().min(1),
       title: z.string().min(1).optional(),
