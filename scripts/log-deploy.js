@@ -41,8 +41,8 @@ export async function logDeploy(input) {
         Environment: { select: { name: environment } },
         'Triggered By': { select: { name: triggeredBy } },
         'Commit SHA': { rich_text: commitSha ? [{ text: { content: commitSha } }] : [] },
-        Branch: { rich_text: branch ? [{ text: { content: branch } }] : [] },
-        Notes: { rich_text: notes ? [{ text: { content: notes } }] : [] },
+        'Deploy Time': { date: { start: new Date().toISOString() } },
+        Notes: { rich_text: (branch || notes) ? [{ text: { content: [branch ? `branch:${branch}` : "", notes || ""].filter(Boolean).join(" | ").slice(0, 2000) } }] : [] },
       },
       icon: { type: 'emoji', emoji: status === 'success' ? '🚀' : '⚠️' },
     });
@@ -72,10 +72,10 @@ if (isCli) {
     name: args[0] || `Deployment ${new Date().toISOString()}`,
     status: args[1] || 'success',
     environment: args[2] || 'production',
-    triggeredBy: 'manual',
+    triggeredBy: ['webhook', 'manual', 'ci'].includes(args[3]) ? args[3] : 'manual',
     commitSha: process.env.GITHUB_SHA,
     branch: process.env.GITHUB_REF_NAME,
-    notes: args.slice(3).join(' ') || 'Logged via script',
+    notes: (['webhook', 'manual', 'ci'].includes(args[3]) ? args.slice(4) : args.slice(3)).join(' ') || 'Logged via script',
   };
 
   logDeploy(payload).then((ok) => process.exit(ok ? 0 : 1));
