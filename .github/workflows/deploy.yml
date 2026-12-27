@@ -45,6 +45,12 @@ jobs:
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install dependencies for deploy logger
+        run: npm ci
       - name: Log to JAIOS Deploys DB
         run: |
           if [ -n "$NOTION_DEPLOYS_DB_ID" ]; then
