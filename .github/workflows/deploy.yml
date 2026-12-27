@@ -47,7 +47,11 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       - name: Log to JAIOS Deploys DB
         run: |
-          node scripts/log-deploy.js "Production Deploy: jaios-notion-gateway" "success" "production" "ci"
+          if [ -n "$NOTION_DEPLOYS_DB_ID" ]; then
+            node scripts/log-deploy.js "Production Deploy: jaios-notion-gateway" "success" "production" "ci"
+          else
+            echo "Skipping Notion deploy log (NOTION_DEPLOYS_DB_ID not set)"
+          fi
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DEPLOYS_DB_ID: ${{ secrets.NOTION_DEPLOYS_DB_ID }}
