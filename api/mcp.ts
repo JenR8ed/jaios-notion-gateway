@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { buildTaskProps, errText, notionFetch, okJson, resolveDbId } from "./_notion.js";
@@ -72,6 +73,9 @@ const mcpHandler = createMcpHandler((server) => {
       archived: z.boolean().optional(),
     }),
   }, async ({ page_id, archived, ...rest }) => {
+    if (archived === true && process.env.JAIOS_ALLOW_ARCHIVE !== "1") {
+      return errText("Archiving Notion tasks is disabled (set JAIOS_ALLOW_ARCHIVE=1 to allow).");
+    }
     const props = buildTaskProps(rest);
     const payload: Record<string, unknown> = {};
     if (Object.keys(props).length > 0) payload.properties = props;
@@ -82,6 +86,13 @@ const mcpHandler = createMcpHandler((server) => {
   });
 });
 
+function verifyBearerToken(authHeader: string, expectedToken: string): boolean {
+  const expectedBuf = Buffer.from(`Bearer ${expectedToken}`, "utf8");
+  const providedBuf = Buffer.from(authHeader, "utf8");
+  if (expectedBuf.length !== providedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
+}
+
 async function authedHandler(req: Request): Promise<Response> {
   const expected = process.env.JAIOS_GATEWAY_TOKEN;
   if (!expected) {
@@ -90,7 +101,7 @@ async function authedHandler(req: Request): Promise<Response> {
       headers: { "Content-Type": "application/json" },
     });
   }
-  if ((req.headers.get("authorization") ?? "") !== `Bearer ${expected}`) {
+  if (!verifyBearerToken(req.headers.get("authorization") ?? "", expected)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
